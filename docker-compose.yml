@@ -1,0 +1,9 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # 운영 환경에서는 반드시 교체하세요.
+      INGEST_API_KEY: "dev-ingest-key-change-me"
+      DATABASE_URL: "sqlite:///./k_vibe_pulse.db"

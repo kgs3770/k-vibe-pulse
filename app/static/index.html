@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>K-Vibe Pulse — K-콘텐츠 글로벌 반응 AI 분석 대시보드</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #F8FAFC; color: #0F172A; font-family: "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header { background: #fff; border-bottom: 1px solid #E2E8F0; padding: 16px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 20px; color: #1E3A8A; }
+  header p { font-size: 13px; color: #64748B; }
+  .badge { background: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+  .tabs { display: flex; gap: 8px; padding: 16px 24px 0; }
+  .tabs button { background: #fff; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 16px; cursor: pointer; font-size: 14px; }
+  .tabs button.active { background: #1E3A8A; color: #fff; border-color: #1E3A8A; }
+  main { display: grid; grid-template-columns: 300px 1fr; gap: 16px; padding: 16px 24px 24px; align-items: start; }
+  .card { background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px; }
+  .card h2 { font-size: 15px; color: #1E3A8A; margin-bottom: 12px; }
+  .rank-item { padding: 10px 8px; border-bottom: 1px solid #F1F5F9; cursor: pointer; border-radius: 6px; }
+  .rank-item:hover { background: #F8FAFC; }
+  .rank-item.selected { background: #EEF2FF; outline: 1px solid #6366F1; }
+  .rank-item .title { font-size: 14px; font-weight: 600; }
+  .rank-item .meta { font-size: 12px; color: #64748B; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .kpi .label { font-size: 12px; color: #64748B; }
+  .kpi .value { font-size: 26px; font-weight: 800; color: #1E3A8A; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid #F1F5F9; padding: 7px 6px; text-align: left; }
+  th { color: #64748B; font-weight: 600; }
+  .bar-row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 8px 0; }
+  .bar-track { flex: 1; height: 14px; background: #F1F5F9; border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #6366F1; }
+  .bar-fill.x { background: #1E3A8A; }
+  .feed-item { border-bottom: 1px solid #F1F5F9; padding: 10px 0; font-size: 13px; }
+  .feed-meta { color: #64748B; font-size: 12px; margin-bottom: 4px; }
+  .feed-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .feed-cols .orig { color: #334155; }
+  .feed-cols .trans { color: #1E3A8A; }
+  .tag { display: inline-block; border: 1px solid #E2E8F0; border-radius: 999px; padding: 1px 8px; font-size: 11px; margin-right: 4px; }
+  .pos { color: #15803D; } .neg { color: #DC2626; } .neu { color: #64748B; }
+  .legend { font-size: 12px; color: #64748B; margin-top: 8px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } .feed-cols { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>K-Vibe Pulse</h1>
+    <p>K-콘텐츠 글로벌 반응 AI 분석 대시보드</p>
+  </div>
+  <span class="badge">샘플 데이터</span>
+  <p>시드 데이터 기반 데모입니다. 실제 X/Reddit 수집 데이터가 아닙니다.</p>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-category="영화·드라마" class="active">영화·드라마</button>
+  <button data-category="웹툰">웹툰</button>
+  <button data-category="웹소설">웹소설</button>
+</nav>
+
+<main>
+  <section class="card">
+    <h2>작품 랭킹</h2>
+    <div id="ranking">불러오는 중…</div>
+  </section>
+
+  <div>
+    <section class="kpis" id="kpis"></section>
+    <div class="grid">
+      <section class="card"><h2>감정 분포</h2><div id="donut"></div></section>
+      <section class="card"><h2>긍정 지수 추이</h2><div id="trend"></div></section>
+      <section class="card"><h2>플랫폼 분포 (X vs Reddit)</h2><div id="platforms"></div></section>
+      <section class="card"><h2>국가별 버즈량 · 전주 대비 성장률</h2><div id="countries"></div></section>
+      <section class="card"><h2>캐릭터 선호도 매트릭스</h2><div id="characters"></div></section>
+      <section class="card"><h2>회차별 버즈 · 스파이크</h2><div id="episodes"></div></section>
+    </div>
+    <section class="card" style="margin-top:16px">
+      <h2>실시간 해외 소셜 피드 <span class="legend">(3초마다 갱신 · <span id="feed-updated">-</span>)</span></h2>
+      <div id="feed">불러오는 중…</div>
+    </section>
+  </div>
+</main>
+
+<script>
+const state = { category: "영화·드라마", workId: null };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function getJSON(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(url + " " + res.status);
+  return res.json();
+}
+
+async function loadRanking() {
+  const data = await getJSON("/api/works?category=" + encodeURIComponent(state.category));
+  const works = data.works;
+  if (!works.length) { $("ranking").innerHTML = "데이터가 없습니다. 시드를 먼저 실행하세요."; return; }
+  if (!works.some(w => w.id === state.workId)) state.workId = works[0].id;
+  $("ranking").innerHTML = works.map(w => `
+    <div class="rank-item ${w.id === state.workId ? "selected" : ""}" data-id="${w.id}">
+      <div class="title">${w.rank}. ${esc(w.title)}</div>
+      <div class="meta">★ ${w.rating.toFixed(1)} · 멘션 ${w.mention_count}건 · 긍정 지수 ${w.positive_index}</div>
+    </div>`).join("");
+  document.querySelectorAll(".rank-item").forEach(el => {
+    el.addEventListener("click", () => { state.workId = Number(el.dataset.id); loadRanking(); loadWork(); });
+  });
+}
+
+function donutSVG(sentiment) {
+  const parts = [
+    ["긍정", sentiment.positive.ratio, "#6366F1"],
+    ["중립", sentiment.neutral.ratio, "#CBD5E1"],
+    ["부정", sentiment.negative.ratio, "#F87171"],
+  ];
+  const r = 52, c = 2 * Math.PI * r;
+  let offset = 0, circles = "";
+  for (const [, ratio, color] of parts) {
+    const len = ratio * c;
+    circles += `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${color}" stroke-width="22"
+      stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 70 70)"/>`;
+    offset += len;
+  }
+  const legend = parts.map(([label, ratio, color]) =>
+    `<span class="tag" style="border-color:${color}">${label} ${(ratio * 100).toFixed(1)}%</span>`).join("");
+  return `<svg width="140" height="140" viewBox="0 0 140 140">${circles}</svg><div class="legend">${legend}</div>`;
+}
+
+function trendSVG(trend) {
+  if (!trend.length) return "데이터 없음";
+  const w = 320, h = 130, pad = 24;
+  const maxCount = Math.max(...trend.map(d => d.mention_count), 1);
+  const points = trend.map((d, i) => {
+    const x = pad + (w - pad * 2) * (trend.length === 1 ? 0.5 : i / (trend.length - 1));
+    const y = h - pad - (h - pad * 2) * (d.positive_index / 100);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  const bars = trend.map((d, i) => {
+    const bw = (w - pad * 2) / trend.length;
+    const bh = (h - pad * 2) * (d.mention_count / maxCount);
+    return `<rect x="${(pad + i * bw).toFixed(1)}" y="${(h - pad - bh).toFixed(1)}" width="${Math.max(bw - 2, 1).toFixed(1)}" height="${bh.toFixed(1)}" fill="#E0E7FF"/>`;
+  }).join("");
+  return `<svg width="100%" viewBox="0 0 ${w} ${h}">${bars}<polyline points="${points}" fill="none" stroke="#1E3A8A" stroke-width="2"/></svg>
+    <div class="legend">막대: 일별 멘션 수 · 선: 긍정 지수 (0~100)</div>`;
+}
+
+function matrixSVG(characters) {
+  const w = 320, h = 220, pad = 34;
+  const maxCount = Math.max(...characters.map(c => c.mention_count), 1);
+  const dots = characters.map(c => {
+    const x = pad + (w - pad * 2) * (c.mention_count / maxCount);
+    const y = h - pad - (h - pad * 2) * (c.positive_rate / 100);
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="#6366F1" opacity="0.85"/>
+      <text x="${(x + 10).toFixed(1)}" y="${(y + 4).toFixed(1)}" font-size="11" fill="#0F172A">${esc(c.name)}</text>`;
+  }).join("");
+  const rows = characters.map(c =>
+    `<tr><td>${esc(c.name)}</td><td>${c.mention_count}</td><td>${c.positive_rate}%</td><td>${esc(c.quadrant)}</td></tr>`).join("");
+  return `<svg width="100%" viewBox="0 0 ${w} ${h}">
+      <line x1="${w/2}" y1="${pad}" x2="${w/2}" y2="${h-pad}" stroke="#E2E8F0"/>
+      <line x1="${pad}" y1="${h/2}" x2="${w-pad}" y2="${h/2}" stroke="#E2E8F0"/>${dots}</svg>
+    <table><tr><th>캐릭터</th><th>멘션</th><th>긍정률</th><th>사분면</th></tr>${rows}</table>
+    <div class="legend">가로: 멘션 수 · 세로: 긍정률</div>`;
+}
+
+function episodeSVG(data) {
+  const eps = data.episodes;
+  if (!eps.length) return "데이터 없음";
+  const w = 320, h = 150, pad = 24;
+  const max = Math.max(...eps.map(e => e.buzz_count), 1);
+  const bw = (w - pad * 2) / eps.length;
+  const bars = eps.map((e, i) => {
+    const bh = (h - pad * 2) * (e.buzz_count / max);
+    const x = pad + i * bw, y = h - pad - bh;
+    return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(bw - 4, 2).toFixed(1)}" height="${bh.toFixed(1)}" fill="${e.is_spike ? "#DC2626" : "#6366F1"}"/>
+      ${e.is_spike ? `<text x="${(x + bw/2).toFixed(1)}" y="${(y - 6).toFixed(1)}" font-size="12" text-anchor="middle" fill="#DC2626">▲</text>` : ""}
+      <text x="${(x + bw/2).toFixed(1)}" y="${h - 8}" font-size="10" text-anchor="middle" fill="#64748B">${e.episode}화</text>`;
+  }).join("");
+  return `<svg width="100%" viewBox="0 0 ${w} ${h}">${bars}</svg>
+    <div class="legend">빨간 막대 ▲: 스파이크 (평균 ${data.mean} + 1.5×표준편차 ${data.stddev} = ${data.spike_threshold} 초과)</div>`;
+}
+
+async function loadFeed() {
+  if (!state.workId) return;
+  const data = await getJSON(`/api/works/${state.workId}/feed?limit=10`);
+  const cls = { positive: "pos", negative: "neg", neutral: "neu" };
+  const label = { positive: "긍정", negative: "부정", neutral: "중립" };
+  $("feed").innerHTML = data.mentions.map(m => `
+    <div class="feed-item">
+      <div class="feed-meta">${esc(m.platform.toUpperCase())} · ${esc(m.country)} · @${esc(m.author_handle)}
+        ${m.episode ? "· " + m.episode + "화" : ""} · <span class="${cls[m.sentiment]}">${label[m.sentiment]}</span>
+        ${m.characters.map(c => `<span class="tag">${esc(c)}</span>`).join("")}</div>
+      <div class="feed-cols"><div class="orig">${esc(m.original_text)}</div><div class="trans">${esc(m.translated_text)}</div></div>
+    </div>`).join("") || "멘션이 없습니다.";
+  $("feed-updated").textContent = new Date().toLocaleTimeString("ko-KR");
+}
+
+async function loadWork() {
+  if (!state.workId) return;
+  const id = state.workId;
+  const [summary, sentiment, trend, platforms, countries, characters, episodes] = await Promise.all([
+    getJSON(`/api/works/${id}/summary`), getJSON(`/api/works/${id}/sentiment`),
+    getJSON(`/api/works/${id}/sentiment/trend`), getJSON(`/api/works/${id}/platforms`),
+    getJSON(`/api/works/${id}/countries`), getJSON(`/api/works/${id}/characters`),
+    getJSON(`/api/works/${id}/episodes`),
+  ]);
+  $("kpis").innerHTML = [
+    ["누적 분석 데이터", summary.total_mentions + "건"],
+    ["글로벌 긍정 지수", summary.positive_index],
+    ["긍정 멘션", summary.positive_count + "건"],
+    ["부정 멘션", summary.negative_count + "건"],
+  ].map(([label, value]) => `<section class="card kpi"><div class="label">${label}</div><div class="value">${value}</div></section>`).join("");
+  $("donut").innerHTML = donutSVG(sentiment);
+  $("trend").innerHTML = trendSVG(trend.trend);
+  $("platforms").innerHTML = platforms.platforms.map(p => `
+    <div class="bar-row"><span style="width:56px">${p.platform === "x" ? "X" : "Reddit"}</span>
+      <div class="bar-track"><div class="bar-fill ${p.platform}" style="width:${(p.ratio * 100).toFixed(1)}%"></div></div>
+      <span>${p.count}건 (${(p.ratio * 100).toFixed(1)}%)</span></div>`).join("");
+  $("countries").innerHTML = `<table><tr><th>국가</th><th>버즈</th><th>점유율</th><th>전주 대비</th></tr>` +
+    countries.countries.slice(0, 8).map(c => `<tr><td>${esc(c.country)}</td><td>${c.buzz_count}</td>
+      <td>${(c.share * 100).toFixed(1)}%</td>
+      <td class="${c.wow_growth_percent === null ? "neu" : c.wow_growth_percent >= 0 ? "pos" : "neg"}">${c.wow_growth_percent === null ? "-" : (c.wow_growth_percent >= 0 ? "+" : "") + c.wow_growth_percent + "%"}</td></tr>`).join("") + "</table>";
+  $("characters").innerHTML = matrixSVG(characters.characters);
+  $("episodes").innerHTML = episodeSVG(episodes);
+  await loadFeed();
+}
+
+document.querySelectorAll("#tabs button").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    document.querySelectorAll("#tabs button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.category = btn.dataset.category;
+    state.workId = null;
+    await loadRanking();
+    await loadWork();
+  });
+});
+
+(async () => { await loadRanking(); await loadWork(); })();
+setInterval(loadFeed, 3000);
+</script>
+</body>
+</html>
